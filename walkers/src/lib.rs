@@ -27,9 +27,9 @@ pub use io::{HeaderValue, MaxParallelDownloads, http::HttpOptions};
 pub use local_tiles::LocalTiles;
 pub use map::{Map, Plugin};
 pub use memory::MapMemory;
-#[cfg(feature = "pmtiles")]
 pub use pmtiles::PmTiles;
-pub use position::{Position, lat_lon, lon_lat};
+pub use mercator::{position_in_tile, tile_id};
+pub use position::{lat_lon, lon_lat, Position};
 pub use projector::Projector;
 pub use tiles::{Tile, TileId, TilePiece, Tiles};
 pub use zoom::InvalidZoom;

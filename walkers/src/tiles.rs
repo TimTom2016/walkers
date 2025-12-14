@@ -2,18 +2,18 @@
 use crate::mvt::{self, ShapeOrText};
 use std::collections::HashSet;
 
-use egui::{Color32, Context, Mesh, Rect, Vec2, pos2};
+use egui::{pos2, Color32, Context, Mesh, Rect, Vec2};
 use egui::{ColorImage, TextureHandle};
 #[cfg(feature = "mvt")]
 use egui::{FontId, Pos2, Shape};
 use image::{ImageError, ImageReader};
 use thiserror::Error;
 
-use crate::Position;
 use crate::mercator::{project, tile_id, total_tiles};
 use crate::position::{Pixels, PixelsExt};
 use crate::sources::Attribution;
 use crate::zoom::Zoom;
+use crate::Position;
 
 #[derive(Error, Debug)]
 pub enum TileError {
@@ -100,14 +100,15 @@ pub trait Tiles {
 
 #[derive(Clone)]
 pub enum Tile {
-    Raster(TextureHandle),
+    Raster {
+        handle: TextureHandle,
+        image: ColorImage,
+    },
     #[cfg(feature = "mvt")]
     Vector(Vec<ShapeOrText>),
 }
 
 impl Tile {
-    /// Create a tile from raw image data. The data can be either raster image (PNG, JPEG, etc.)
-    /// or vector tile (MVT) if the `mvt` feature is enabled.
     pub fn new(image: &[u8], ctx: &Context) -> Result<Self, TileError> {
         if image.is_empty() {
             return Err(TileError::Empty);
@@ -118,12 +119,11 @@ impl Tile {
             log::debug!("Decoding tile as raster image.");
             let image = reader.decode()?.to_rgba8();
             let pixels = image.as_flat_samples();
-            let image = ColorImage::from_rgba_unmultiplied(
+            let color_image = ColorImage::from_rgba_unmultiplied(
                 [image.width() as _, image.height() as _],
                 pixels.as_slice(),
             );
-
-            Ok(Self::from_color_image(image, ctx))
+            Ok(Self::from_color_image(color_image, ctx))
         } else {
             #[cfg(feature = "mvt")]
             {
@@ -142,29 +142,57 @@ impl Tile {
         Ok(Self::Vector(mvt::render(data)?))
     }
 
-    /// Load the texture from egui's [`ColorImage`].
-    fn from_color_image(color_image: ColorImage, ctx: &Context) -> Self {
-        Self::Raster(ctx.load_texture("image", color_image, Default::default()))
+    pub fn from_color_image(color_image: ColorImage, ctx: &Context) -> Self {
+        Tile::Raster {
+            handle: ctx.load_texture("image", color_image.clone(), Default::default()),
+            image: color_image,
+        }
     }
 
-    /// Draw the tile on the given `rect`. The `uv` parameter defines which part of the tile
-    /// should be drawn on the `rect`.
-    fn draw(&self, painter: &egui::Painter, rect: Rect, uv: Rect, transparency: f32) {
+    pub fn image(&self) -> Option<&ColorImage> {
         match self {
-            Tile::Raster(texture_handle) => {
-                let mut mesh = Mesh::with_texture(texture_handle.id());
+            Tile::Raster { image, .. } => Some(image),
+            #[cfg(feature = "mvt")]
+            Tile::Vector(_) => None,
+        }
+    }
+
+    pub(crate) fn size(&self) -> Option<Vec2> {
+        match self {
+            Tile::Raster { handle, .. } => Some(handle.size_vec2()),
+            #[cfg(feature = "mvt")]
+            Tile::Vector(_) => None,
+        }
+    }
+
+    pub(crate) fn mesh_with_rect_and_uv(
+        &self,
+        rect: Rect,
+        uv: Rect,
+        transparency: f32,
+    ) -> Option<Mesh> {
+        match self {
+            Tile::Raster { handle, .. } => {
+                let mut mesh = Mesh::with_texture(handle.id());
+                mesh.add_rect_with_uv(rect, uv, Color32::WHITE.gamma_multiply(transparency));
+                Some(mesh)
+            }
+            #[cfg(feature = "mvt")]
+            Tile::Vector(_) => None,
+        }
+    }
+
+    pub fn draw(&self, painter: &egui::Painter, rect: Rect, uv: Rect, transparency: f32) {
+        match self {
+            Tile::Raster { handle, .. } => {
+                let mut mesh = Mesh::with_texture(handle.id());
                 mesh.add_rect_with_uv(rect, uv, Color32::WHITE.gamma_multiply(transparency));
                 painter.add(egui::Shape::mesh(mesh));
             }
             #[cfg(feature = "mvt")]
             Tile::Vector(shapes) => {
-                // Renderer needs to work on the full tile, before it was clipped with `uv`...
                 let full_rect = full_rect_of_clipped_tile(rect, uv);
-
-                // ...and then it can be clipped to the `rect`.
                 let painter = painter.with_clip_rect(rect);
-
-                // Need to collect it to avoid deadlock caused by `Painter::extend` and `fonts_mut`.
                 let shapes: Vec<_> = mvt::transformed(shapes, full_rect)
                     .into_iter()
                     .map(|shape_or_text| match shape_or_text {
@@ -173,17 +201,16 @@ impl Tile {
                             position,
                             text,
                             font_size,
-                        } => self.draw_text(position, text, font_size, painter.ctx()),
+                        } => Self::draw_text(position, text, font_size, painter.ctx()),
                     })
                     .collect();
-
                 painter.extend(shapes);
             }
         }
     }
 
     #[cfg(feature = "mvt")]
-    fn draw_text(&self, pos: Pos2, text: String, font_size: f32, ctx: &Context) -> Shape {
+    fn draw_text(pos: Pos2, text: String, font_size: f32, ctx: &Context) -> Shape {
         ctx.fonts_mut(|fonts| {
             Shape::text(
                 fonts,

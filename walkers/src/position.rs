@@ -1,11 +1,9 @@
 //! Types and functions for working with positions.
-
 use crate::mercator::{project, unproject};
 use egui::Vec2;
 
 /// Geographical position with latitude and longitude.
 pub type Position = geo_types::Point;
-
 /// Construct `Position` from latitude and longitude.
 pub fn lat_lon(lat: f64, lon: f64) -> Position {
     Position::new(lon, lat)

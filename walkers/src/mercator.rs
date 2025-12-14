@@ -42,7 +42,7 @@ fn mercator_normalized(position: Position) -> (f64, f64) {
 }
 
 /// Calculate the tile coordinated for the given position.
-pub(crate) fn tile_id(position: Position, mut zoom: u8, source_tile_size: u32) -> TileId {
+pub fn tile_id(position: Position, mut zoom: u8, source_tile_size: u32) -> TileId {
     let (x, y) = mercator_normalized(position);
 
     // Some sources provide larger tiles, effectively bundling e.g. 4 256px tiles in one
@@ -55,6 +55,27 @@ pub(crate) fn tile_id(position: Position, mut zoom: u8, source_tile_size: u32) -
     let y = (y * number_of_tiles).floor() as u32;
 
     TileId { x, y, zoom }
+}
+
+/// Returns the pixel offset within a tile for a given position.
+///
+/// - `position`: The geographic position.
+/// - `zoom`: The zoom level (after adjustment for source tile size).
+/// - `source_tile_size`: The size of the source tile in pixels.
+///
+/// Returns (x_offset, y_offset) in pixels.
+pub fn position_in_tile(position: Position, mut zoom: u8, source_tile_size: u32) -> (f64, f64) {
+    let (x, y) = mercator_normalized(position);
+
+    zoom -= (source_tile_size as f64 / TILE_SIZE as f64).log2() as u8;
+    let number_of_tiles = 2u32.pow(zoom as u32) as f64;
+    let pixel_x = (x * number_of_tiles * TILE_SIZE as f64).floor();
+    let pixel_y = (y * number_of_tiles * TILE_SIZE as f64).floor();
+
+    let x_offset = pixel_x % TILE_SIZE as f64;
+    let y_offset = pixel_y % TILE_SIZE as f64;
+
+    (x_offset, y_offset)
 }
 
 /// Project geographical position into a 2D plane using Mercator.
