@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<head>
+    <title>Walkers</title>
+
+    <style>
+        /* Allow canvas to fill entire web page: */
+        html,
+        body {
+            overflow: hidden;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Position canvas in center-top: */
+        canvas {
+            margin-right: auto;
+            margin-left: auto;
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+
+<link rel="modulepreload" href="./demo_web-a6f00b86dbc52eeb.js" crossorigin=anonymous integrity="sha384-NVcmePttEIHWoX3R2O74AddIx2FTmcOGZ+DXOEM2pi/TMgqn0Geo0kS/4FA39JkT">
+<link rel="preload" href="./demo_web-a6f00b86dbc52eeb_bg.wasm" crossorigin=anonymous integrity="sha384-BUCEkvCejNXbs7cotSt/VMi/Aceje8NUAwx9PKlV1S6AVFUsmvj5dqLZhpgfj2SK" as="fetch" type="application/wasm"></head>
+
+<body>
+    <canvas id="the_canvas_id"></canvas>
+
+<script type="module" nonce="MfiQ8jwUpdA++PwrpUGwwg==">
+import init, * as bindings from './demo_web-a6f00b86dbc52eeb.js';
+const wasm = await init('./demo_web-a6f00b86dbc52eeb_bg.wasm');
+
+
+window.wasmBindings = bindings;
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script></body>
+
+</html>
